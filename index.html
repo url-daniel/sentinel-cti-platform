@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SENTINEL — AI-Powered CTI &amp; Phishing Simulation Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0A0F1C;
+    --panel:#121A2B;
+    --panel-alt:#161F33;
+    --panel-raise:#1B2740;
+    --line:#243350;
+    --line-soft:#1B263F;
+    --text:#E7ECF5;
+    --dim:#8B98B3;
+    --dim2:#5D6B8A;
+    --cyan:#35D0C0;
+    --amber:#F0A73C;
+    --red:#EF5A5A;
+    --violet:#8C7CF0;
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'Inter',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:14px;
+    line-height:1.5;
+    min-height:100vh;
+  }
+  ::selection{background:var(--violet); color:#fff;}
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:4px;}
+  a{color:inherit;}
+  button{font-family:inherit; cursor:pointer;}
+  input,select,textarea{font-family:inherit; color:var(--text); background:var(--panel-alt); border:1px solid var(--line); border-radius:6px; padding:9px 11px; font-size:13.5px; outline:none; width:100%;}
+  input:focus,select:focus,textarea:focus{border-color:var(--violet); box-shadow:0 0 0 3px rgba(140,124,240,0.15);}
+  label{display:block; font-size:12px; color:var(--dim); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em;}
+  .field{margin-bottom:14px;}
+
+  /* ---------- Ticker ---------- */
+  .ticker-bar{
+    height:34px; background:#080C16; border-bottom:1px solid var(--line-soft);
+    display:flex; align-items:center; overflow:hidden; white-space:nowrap; position:relative;
+  }
+  .ticker-tag{
+    flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:0 16px; height:100%;
+    background:var(--panel); border-right:1px solid var(--line-soft); font-family:var(--font-mono);
+    font-size:11px; color:var(--dim); letter-spacing:0.05em; z-index:2;
+  }
+  .ticker-tag .dot{width:6px; height:6px; border-radius:50%; background:var(--cyan); box-shadow:0 0 8px var(--cyan); animation:pulse 1.8s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .ticker-track{display:flex; align-items:center; gap:36px; animation:scroll-left 40s linear infinite; padding-left:24px;}
+  .ticker-bar:hover .ticker-track{animation-play-state:paused;}
+  @keyframes scroll-left{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  .ticker-item{font-family:var(--font-mono); font-size:11.5px; color:var(--dim); display:flex; align-items:center; gap:8px; flex:0 0 auto;}
+  .ticker-item b{color:var(--text); font-weight:500;}
+  .sev-chip{font-size:9.5px; font-weight:600; padding:1px 6px; border-radius:3px; letter-spacing:0.04em;}
+  .sev-high{background:rgba(239,90,90,0.15); color:var(--red);}
+  .sev-med{background:rgba(240,167,60,0.15); color:var(--amber);}
+  .sev-low{background:rgba(53,208,192,0.15); color:var(--cyan);}
+
+  /* ---------- Shell ---------- */
+  .shell{display:flex; min-height:calc(100vh - 34px);}
+  .sidebar{
+    width:236px; flex:0 0 236px; background:var(--panel); border-right:1px solid var(--line-soft);
+    display:flex; flex-direction:column; padding:22px 16px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; padding:0 4px 22px 4px; border-bottom:1px solid var(--line-soft); margin-bottom:18px;}
+  .brand-mark{width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,var(--violet),var(--cyan)); display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-weight:700; font-size:14px; color:#0A0F1C; flex:0 0 30px;}
+  .brand-text .name{font-family:var(--font-display); font-weight:700; font-size:16px; letter-spacing:0.02em;}
+  .brand-text .sub{font-size:10.5px; color:var(--dim2); font-family:var(--font-mono); letter-spacing:0.05em;}
+
+  .role-switch{margin-bottom:20px;}
+  .role-switch label{margin-bottom:8px;}
+  .role-options{display:flex; flex-direction:column; gap:6px;}
+  .role-opt{display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--panel-alt); font-size:12.5px; cursor:pointer; transition:0.15s;}
+  .role-opt:hover{border-color:var(--dim2);}
+  .role-opt.active{border-color:var(--violet); background:rgba(140,124,240,0.1);}
+  .role-opt .rname{font-weight:500;}
+  .role-opt .rtag{font-family:var(--font-mono); font-size:9.5px; color:var(--dim2);}
+
+  nav{display:flex; flex-direction:column; gap:2px; flex:1;}
+  .nav-item{display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:7px; font-size:13px; color:var(--dim); background:transparent; border:none; text-align:left; transition:0.15s;}
+  .nav-item:hover{color:var(--text); background:var(--panel-alt);}
+  .nav-item.active{color:var(--text); background:var(--panel-raise); font-weight:500;}
+  .nav-item .ic{width:16px; text-align:center; font-family:var(--font-mono); font-size:12px; color:var(--dim2);}
+  .nav-item.active .ic{color:var(--cyan);}
+  .nav-sep{font-size:10px; color:var(--dim2); text-transform:uppercase; letter-spacing:0.08em; padding:14px 10px 6px 10px; font-family:var(--font-mono);}
+
+  .sidebar-foot{border-top:1px solid var(--line-soft); padding-top:14px; margin-top:10px; font-size:11px; color:var(--dim2); font-family:var(--font-mono); line-height:1.6;}
+
+  main{flex:1; padding:28px 36px 60px 36px; max-width:1240px;}
+  .page-head{display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:24px; flex-wrap:wrap; gap:12px;}
+  .page-head h1{font-family:var(--font-display); font-size:23px; font-weight:600; letter-spacing:-0.01em;}
+  .page-head p{color:var(--dim); font-size:13px; margin-top:4px; max-width:560px;}
+  .eyebrow{font-family:var(--font-mono); font-size:11px; color:var(--cyan); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:6px;}
+
+  .grid{display:grid; gap:16px;}
+  .grid-4{grid-template-columns:repeat(4,1fr);}
+  .grid-3{grid-template-columns:repeat(3,1fr);}
+  .grid-2{grid-template-columns:1.3fr 1fr;}
+  @media(max-width:1000px){.grid-4{grid-template-columns:repeat(2,1fr);} .grid-2{grid-template-columns:1fr;}}
+
+  .card{background:var(--panel); border:1px solid var(--line-soft); border-radius:12px; padding:20px;}
+  .card h3{font-family:var(--font-display); font-size:14.5px; font-weight:600; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between;}
+  .stat-card .label{font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px; font-family:var(--font-mono);}
+  .stat-card .value{font-family:var(--font-display); font-size:30px; font-weight:700;}
+  .stat-card .delta{font-size:11.5px; margin-top:6px; color:var(--dim);}
+  .stat-card .delta.up{color:var(--red);}
+  .stat-card .delta.down{color:var(--cyan);}
+
+  table{width:100%; border-collapse:collapse; font-size:12.8px;}
+  th{text-align:left; font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em; color:var(--dim2); padding:8px 10px; border-bottom:1px solid var(--line-soft); font-weight:500;}
+  td{padding:10px 10px; border-bottom:1px solid var(--line-soft); vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  .mono{font-family:var(--font-mono); font-size:12px;}
+  .badge{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; letter-spacing:0.02em;}
+  .badge-high{background:rgba(239,90,90,0.12); color:var(--red);}
+  .badge-med{background:rgba(240,167,60,0.12); color:var(--amber);}
+  .badge-low{background:rgba(53,208,192,0.12); color:var(--cyan);}
+  .badge-neutral{background:var(--panel-alt); color:var(--dim); border:1px solid var(--line);}
+
+  .btn{display:inline-flex; align-items:center; gap:7px; background:var(--panel-raise); border:1px solid var(--line); color:var(--text); padding:9px 16px; border-radius:7px; font-size:13px; font-weight:500; transition:0.15s;}
+  .btn:hover{border-color:var(--dim2);}
+  .btn-primary{background:linear-gradient(135deg,var(--violet),#6E5DD8); border:none; color:#fff;}
+  .btn-primary:hover{filter:brightness(1.1);}
+  .btn-ghost{background:transparent; border:1px solid var(--line);}
+  .btn-sm{padding:6px 11px; font-size:11.5px; border-radius:6px;}
+  .btn-danger{color:var(--red); border-color:rgba(239,90,90,0.3);}
+  .btn:disabled{opacity:0.45; cursor:not-allowed;}
+
+  .tabs{display:flex; gap:4px; border-bottom:1px solid var(--line-soft); margin-bottom:20px;}
+  .tab-btn{padding:9px 4px; margin-right:20px; background:none; border:none; color:var(--dim); font-size:13.5px; font-weight:500; border-bottom:2px solid transparent; margin-bottom:-1px;}
+  .tab-btn.active{color:var(--text); border-color:var(--violet);}
+
+  .analyzer-grid{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  @media(max-width:960px){.analyzer-grid{grid-template-columns:1fr;}}
+  textarea{min-height:220px; resize:vertical; font-family:var(--font-mono); font-size:12.3px; line-height:1.6;}
+  .verdict-box{border-radius:10px; padding:18px; border:1px solid var(--line-soft); background:var(--panel-alt);}
+  .verdict-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  .verdict-score{font-family:var(--font-display); font-size:34px; font-weight:700;}
+  .indicator-row{display:flex; gap:8px; align-items:flex-start; padding:8px 0; border-bottom:1px solid var(--line-soft); font-size:12.5px;}
+  .indicator-row:last-child{border-bottom:none;}
+  .indicator-row .flag{flex:0 0 14px; margin-top:2px;}
+  .empty-state{text-align:center; padding:50px 20px; color:var(--dim);}
+  .empty-state .glyph{font-family:var(--font-mono); font-size:26px; color:var(--dim2); margin-bottom:10px;}
+
+  .modal-overlay{position:fixed; inset:0; background:rgba(6,9,16,0.7); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; z-index:50;}
+  .modal{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px; width:460px; max-width:92vw; max-height:86vh; overflow:auto;}
+  .modal h3{font-family:var(--font-display); margin-bottom:16px; font-size:16px;}
+  .modal-actions{display:flex; justify-content:flex-end; gap:8px; margin-top:18px;}
+
+  .toast-wrap{position:fixed; bottom:20px; right:20px; display:flex; flex-direction:column; gap:8px; z-index:60;}
+  .toast{background:var(--panel-raise); border:1px solid var(--line); border-left:3px solid var(--cyan); padding:12px 16px; border-radius:8px; font-size:12.8px; max-width:320px; animation:slidein 0.2s ease;}
+  .toast.err{border-left-color:var(--red);}
+  @keyframes slidein{from{transform:translateX(20px); opacity:0;}to{transform:translateX(0); opacity:1;}}
+
+  .chart-wrap{position:relative; height:220px;}
+  .progress-track{height:7px; background:var(--line-soft); border-radius:4px; overflow:hidden;}
+  .progress-fill{height:100%; border-radius:4px;}
+  .pill-row{display:flex; gap:6px; flex-wrap:wrap;}
+  .pill{font-size:11px; padding:3px 9px; border-radius:20px; background:var(--panel-alt); border:1px solid var(--line); color:var(--dim);}
+  .kv{display:flex; justify-content:space-between; font-size:12.5px; padding:7px 0; border-bottom:1px solid var(--line-soft);}
+  .kv:last-child{border-bottom:none;}
+  .kv .k{color:var(--dim);}
+  .subtle-btn{background:none; border:none; color:var(--dim2); font-size:12px;}
+  .subtle-btn:hover{color:var(--text);}
+</style>
+</head>
+<body>
+
+<div class="ticker-bar">
+  <div class="ticker-tag"><span class="dot"></span> LIVE SIGNAL FEED</div>
+  <div class="ticker-track" id="tickerTrack"></div>
+</div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div class="brand-text">
+        <div class="name">SENTINEL</div>
+        <div class="sub">CTI &amp; PHISHING SIM</div>
+      </div>
+    </div>
+
+    <div class="role-switch">
+      <label>Signed in as</label>
+      <div class="role-options" id="roleOptions"></div>
+    </div>
+
+    <nav id="navList"></nav>
+
+    <div class="sidebar-foot">
+      Final-year capstone build.<br/>
+      No live sends. No credential capture.<br/>
+      Sandbox-isolated by design.
+    </div>
+  </aside>
+
+  <main id="mainView"></main>
+</div>
+
+<div id="modalRoot"></div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+/* ============================= STATE ============================= */
+const ROLES = {
+  admin:   { name:"Admin",   tag:"Full access" },
+  analyst: { name:"Analyst", tag:"Detection & campaigns" },
+  enduser: { name:"End user",tag:"Report & train" }
+};
+let state = {
+  role: "admin",
+  tab: "dashboard",
+};
+
+const NAV = {
+  admin:   [["dashboard","Dashboard","◆"],["intel","Threat Intel","◈"],["analyzer","Phishing Analyzer","▲"],["campaigns","Simulation Campaigns","◉"],["reports","Reports","▤"],["users","Users & Roles","⚙"]],
+  analyst: [["dashboard","Dashboard","◆"],["intel","Threat Intel","◈"],["analyzer","Phishing Analyzer","▲"],["campaigns","Simulation Campaigns","◉"],["reports","Reports","▤"]],
+  enduser: [["report","Report a Message","▲"],["training","My Training","◉"]]
+};
+
+/* ============================= STORAGE HELPERS ============================= */
+async function storeGet(key, fallback){
+  try{
+    const r = await window.storage.get(key, false);
+    return r ? JSON.parse(r.value) : fallback;
+  }catch(e){ return fallback; }
+}
+async function storeSet(key, value){
+  try{ await window.storage.set(key, JSON.stringify(value), false); }catch(e){ console.error("storage set failed", e); }
+}
+
+/* ============================= SEED DATA ============================= */
+const SEED_IOCS = [
+  {domain:"secure-paypa1-verify.com", ip:"185.220.101.44", ssl:"Self-signed / 3 days old", mx:"none", reputation:82, severity:"high", added:"2026-08-14"},
+  {domain:"hr-portal-update.net", ip:"45.155.205.12", ssl:"Let's Encrypt / 11 days old", mx:"mx1.hr-portal-update.net", reputation:67, severity:"high", added:"2026-08-15"},
+  {domain:"m1crosoft-365-auth.org", ip:"91.243.44.9", ssl:"None (HTTP only)", mx:"none", reputation:74, severity:"high", added:"2026-08-16"},
+  {domain:"bankng-alerts.info", ip:"104.21.55.201", ssl:"Cloudflare / 40 days old", mx:"none", reputation:55, severity:"med", added:"2026-08-17"},
+  {domain:"docusign-shared-file.co", ip:"172.67.128.3", ssl:"Let's Encrypt / 2 days old", mx:"none", reputation:71, severity:"high", added:"2026-08-18"},
+  {domain:"newsletter-updates.io", ip:"18.65.140.20", ssl:"DigiCert / 620 days old", mx:"mx.newsletter-updates.io", reputation:12, severity:"low", added:"2026-08-11"},
+];
+
+const TEMPLATES = [
+  {id:"tpl-invoice", name:"Overdue Invoice Alert", lure:"Urgency + Authority (Finance)"},
+  {id:"tpl-mfa", name:"MFA Re-verification Required", lure:"Urgency + Fear (IT Security)"},
+  {id:"tpl-hr", name:"HR Policy Acknowledgement", lure:"Authority + Compliance"},
+  {id:"tpl-parcel", name:"Delivery Failed — Action Needed", lure:"Curiosity + Urgency"},
+];
+
+const DEPARTMENTS = ["Finance","Engineering","Sales","HR","Operations"];
+const TRAINING_MODULES = ["Spotting Lookalike Domains (4 min)","Why Urgency Is a Red Flag (3 min)","MFA Prompt-Bombing Awareness (5 min)","Reporting Suspicious Mail (2 min)"];
+
+async function ensureSeed(){
+  const iocs = await storeGet("iocs", null);
+  if(!iocs){ await storeSet("iocs", SEED_IOCS); }
+  const campaigns = await storeGet("campaigns", null);
+  if(!campaigns){ await storeSet("campaigns", []); }
+  const analyses = await storeGet("analyses", null);
+  if(!analyses){ await storeSet("analyses", []); }
+  const users = await storeGet("users", null);
+  if(!users){
+    await storeSet("users", [
+      {name:"D. Okafor", role:"Admin", email:"d.okafor@sentinel.local", status:"active"},
+      {name:"A. Bello", role:"Analyst", email:"a.bello@sentinel.local", status:"active"},
+      {name:"C. Idris", role:"Analyst", email:"c.idris@sentinel.local", status:"invited"},
+      {name:"All Staff", role:"End user group", email:"—", status:"42 members"},
+    ]);
+  }
+}
+
+/* ============================= TICKER ============================= */
+async function renderTicker(){
+  const iocs = await storeGet("iocs", SEED_IOCS);
+  const analyses = await storeGet("analyses", []);
+  let items = [];
+  iocs.slice(0,6).forEach(i => items.push({label:i.domain, sev:i.severity, tag:"IOC"}));
+  analyses.slice(-4).forEach(a => items.push({label:(a.subject||"Submitted content").slice(0,34), sev:a.severity, tag:"ANALYSIS"}));
+  if(items.length === 0) items.push({label:"No signal yet — run an analysis", sev:"low", tag:"SYSTEM"});
+  const track = document.getElementById("tickerTrack");
+  const chipHtml = it => `<div class="ticker-item"><span class="sev-chip sev-${it.sev==='high'?'high':it.sev==='med'?'med':'low'}">${it.tag}</span><b>${escapeHtml(it.label)}</b></div>`;
+  const doubled = items.concat(items).map(chipHtml).join("");
+  track.innerHTML = doubled;
+}
+
+/* ============================= UTIL ============================= */
+function escapeHtml(s){
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function toast(msg, isErr){
+  const wrap = document.getElementById("toastWrap");
+  const el = document.createElement("div");
+  el.className = "toast" + (isErr ? " err" : "");
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(()=> el.remove(), 4200);
+}
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function fmtDate(d){ return new Date(d).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}); }
+
+/* ============================= SIDEBAR RENDER ============================= */
+function renderSidebar(){
+  const roleOptions = document.getElementById("roleOptions");
+  roleOptions.innerHTML = Object.entries(ROLES).map(([key,r]) => `
+    <div class="role-opt ${state.role===key?'active':''}" data-role="${key}">
+      <span class="rname">${r.name}</span><span class="rtag">${r.tag}</span>
+    </div>`).join("");
+  roleOptions.querySelectorAll(".role-opt").forEach(el => {
+    el.addEventListener("click", () => {
+      state.role = el.dataset.role;
+      state.tab = NAV[state.role][0][0];
+      renderAll();
+    });
+  });
+
+  const nav = document.getElementById("navList");
+  const items = NAV[state.role];
+  nav.innerHTML = items.map(([key,label,ic]) => `
+    <button class="nav-item ${state.tab===key?'active':''}" data-tab="${key}">
+      <span class="ic">${ic}</span>${label}
+    </button>`).join("");
+  nav.querySelectorAll(".nav-item").forEach(el => {
+    el.addEventListener("click", () => { state.tab = el.dataset.tab; renderAll(); });
+  });
+}
+
+/* ============================= DASHBOARD ============================= */
+async function viewDashboard(){
+  const iocs = await storeGet("iocs", SEED_IOCS);
+  const campaigns = await storeGet("campaigns", []);
+  const analyses = await storeGet("analyses", []);
+  const highCount = iocs.filter(i=>i.severity==="high").length;
+  const totalTargets = campaigns.reduce((s,c)=>s+c.targets.length,0);
+  const totalClicks = campaigns.reduce((s,c)=>s+c.targets.filter(t=>t.clicked).length,0);
+  const ctr = totalTargets ? Math.round((totalClicks/totalTargets)*100) : 0;
+  const analyzedHigh = analyses.filter(a=>a.severity==="high").length;
+
+  return `
+  <div class="page-head">
+    <div><div class="eyebrow">Operations Overview</div><h1>Dashboard</h1><p>Live snapshot of ingested indicators, simulation exposure, and AI-analyzed submissions.</p></div>
+    <button class="btn btn-primary" id="btnGoAnalyzer">Run new analysis →</button>
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom:16px;">
+    <div class="card stat-card"><div class="label">Active IOCs tracked</div><div class="value">${iocs.length}</div><div class="delta up">${highCount} high-severity</div></div>
+    <div class="card stat-card"><div class="label">AI analyses run</div><div class="value">${analyses.length}</div><div class="delta">${analyzedHigh} flagged high risk</div></div>
+    <div class="card stat-card"><div class="label">Simulation campaigns</div><div class="value">${campaigns.length}</div><div class="delta">${totalTargets} targets enrolled</div></div>
+    <div class="card stat-card"><div class="label">Org click-through rate</div><div class="value">${ctr}%</div><div class="delta ${ctr>25?'up':'down'}">${ctr>25?'Above 25% threshold':'Within tolerance'}</div></div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Recent indicators of compromise <span class="pill">last 6</span></h3>
+      <table>
+        <tr><th>Domain</th><th>Reputation</th><th>Severity</th><th>Added</th></tr>
+        ${iocs.slice(-6).reverse().map(i=>`
+          <tr><td class="mono">${escapeHtml(i.domain)}</td>
+          <td><div class="progress-track" style="width:70px;"><div class="progress-fill" style="width:${i.reputation}%; background:${i.severity==='high'?'var(--red)':i.severity==='med'?'var(--amber)':'var(--cyan)'}"></div></div></td>
+          <td><span class="badge badge-${i.severity}">${i.severity.toUpperCase()}</span></td>
+          <td class="mono" style="color:var(--dim)">${i.added}</td></tr>`).join("")}
+      </table>
+    </div>
+    <div class="card">
+      <h3>Recent AI-flagged submissions</h3>
+      ${analyses.length===0 ? `<div class="empty-state"><div class="glyph">▲</div>No submissions yet.<br/>Try the Phishing Analyzer.</div>` :
+      analyses.slice(-5).reverse().map(a=>`
+        <div class="indicator-row">
+          <span class="flag"><span class="badge badge-${a.severity}">${a.severity.toUpperCase()}</span></span>
+          <div><b>${escapeHtml((a.subject||"Untitled submission").slice(0,48))}</b><div style="color:var(--dim); font-size:11.5px; margin-top:2px;">${a.confidence}% confidence · ${fmtDate(a.ts)}</div></div>
+        </div>`).join("")}
+    </div>
+  </div>`;
+}
+
+/* ============================= THREAT INTEL ============================= */
+async function viewIntel(){
+  const iocs = await storeGet("iocs", SEED_IOCS);
+  return `
+  <div class="page-head">
+    <div><div class="eyebrow">Threat Intelligence</div><h1>Indicators of Compromise</h1><p>Aggregated indicators correlated from analyzer submissions and manually added entries. In production this feeds from VirusTotal, URLScan, AlienVault OTX, and STIX/TAXII sources.</p></div>
+    ${state.role!=='enduser' ? `<button class="btn btn-primary" id="btnAddIoc">+ Add indicator</button>` : ``}
+  </div>
+  <div class="card">
+    <table>
+      <tr><th>Domain</th><th>IP</th><th>SSL / Cert age</th><th>MX record</th><th>Reputation</th><th>Severity</th><th>Added</th>${state.role==='admin'?'<th></th>':''}</tr>
+      ${iocs.slice().reverse().map((i,idx)=>`
+        <tr>
+          <td class="mono">${escapeHtml(i.domain)}</td>
+          <td class="mono" style="color:var(--dim)">${escapeHtml(i.ip)}</td>
+          <td style="color:var(--dim)">${escapeHtml(i.ssl)}</td>
+          <td class="mono" style="color:var(--dim)">${escapeHtml(i.mx)}</td>
+          <td>${i.reputation}/100</td>
+          <td><span class="badge badge-${i.severity}">${i.severity.toUpperCase()}</span></td>
+          <td class="mono" style="color:var(--dim)">${i.added}</td>
+          ${state.role==='admin'?`<td><button class="subtle-btn" data-del-ioc="${iocs.length-1-idx}">remove</button></td>`:''}
+        </tr>`).join("")}
+    </table>
+  </div>`;
+}
+
+function iocModal(){
+  document.getElementById("modalRoot").innerHTML = `
+    <div class="modal-overlay" id="ovl">
+      <div class="modal">
+        <h3>Add indicator of compromise</h3>
+        <div class="field"><label>Domain</label><input id="f-domain" placeholder="suspicious-login-portal.com"/></div>
+        <div class="field"><label>IP address</label><input id="f-ip" placeholder="185.220.101.44"/></div>
+        <div class="field"><label>SSL / certificate note</label><input id="f-ssl" placeholder="Let's Encrypt / 2 days old"/></div>
+        <div class="field"><label>MX record</label><input id="f-mx" placeholder="none"/></div>
+        <div class="field"><label>Reputation score (0–100)</label><input id="f-rep" type="number" min="0" max="100" value="70"/></div>
+        <div class="field"><label>Severity</label>
+          <select id="f-sev"><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option></select>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="btnCancel">Cancel</button>
+          <button class="btn btn-primary" id="btnSave">Save indicator</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById("btnCancel").onclick = closeModal;
+  document.getElementById("ovl").addEventListener("click", e => { if(e.target.id==='ovl') closeModal(); });
+  document.getElementById("btnSave").onclick = async () => {
+    const domain = document.getElementById("f-domain").value.trim();
+    if(!domain){ toast("Domain is required", true); return; }
+    const iocs = await storeGet("iocs", SEED_IOCS);
+    iocs.push({
+      domain, ip: document.getElementById("f-ip").value.trim() || "unknown",
+      ssl: document.getElementById("f-ssl").value.trim() || "unknown",
+      mx: document.getElementById("f-mx").value.trim() || "none",
+      reputation: Number(document.getElementById("f-rep").value) || 50,
+      severity: document.getElementById("f-sev").value,
+      added: new Date().toISOString().slice(0,10)
+    });
+    await storeSet("iocs", iocs);
+    closeModal(); toast("Indicator added"); renderAll();
+  };
+}
+function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; }
+
+/* ============================= LOCAL HEURISTIC ENGINE ============================= */
+const SUSPICIOUS_TLDS = ["info","xyz","top","click","gq","tk","cf","icu","work","live"];
+const BRAND_WORDS = ["paypal","microsoft","office365","apple","bank","docusign","netflix","amazon","google","facebook","instagram","linkedin"];
+
+function analyzeUrlLexical(url){
+  const flags = [];
+  let score = 0;
+  if(!url) return {score:0, flags:[]};
+  const lower = url.toLowerCase();
+  try{
+    const hasProtocol = /^https?:\/\//.test(lower);
+    const withoutProto = lower.replace(/^https?:\/\//,"");
+    const host = withoutProto.split("/")[0].split("@").pop();
+
+    if(/\d+\.\d+\.\d+\.\d+/.test(host)){ flags.push("URL uses a raw IP address instead of a domain name"); score += 25; }
+    if(lower.includes("@")){ flags.push("URL contains an @ symbol, often used to disguise the real destination"); score += 20; }
+    if((host.match(/-/g)||[]).length >= 2){ flags.push("Domain contains multiple hyphens, a common lookalike-domain pattern"); score += 12; }
+    if(host.startsWith("xn--")){ flags.push("Domain uses punycode encoding — possible homograph / lookalike attack"); score += 25; }
+    const subdomainCount = host.split(".").length - 2;
+    if(subdomainCount >= 3){ flags.push("Unusually deep subdomain chain used to obscure the true domain"); score += 15; }
+    const tld = host.split(".").pop();
+    if(SUSPICIOUS_TLDS.includes(tld)){ flags.push(`Top-level domain ".${tld}" is disproportionately associated with abuse`); score += 15; }
+    if(!hasProtocol || lower.startsWith("http://")){ flags.push("Link does not use HTTPS"); score += 10; }
+    BRAND_WORDS.forEach(b => {
+      if(host.includes(b) && !host.startsWith(b+".") && !host.endsWith("."+b+".com")){
+        flags.push(`Domain references brand name "${b}" outside its official domain — likely impersonation`); score += 20;
+      }
+    });
+    if(host.length > 35){ flags.push("Domain name is unusually long"); score += 8; }
+  }catch(e){ flags.push("URL could not be fully parsed"); score += 10; }
+  return {score: Math.min(score,100), flags};
+}
+
+function analyzeHeaders(raw){
+  const results = {spf:"not found", dkim:"not found", dmarc:"not found", flags:[]};
+  if(!raw) return results;
+  const authLine = (raw.match(/Authentication-Results:.*(?:\n[ \t].*)*/i) || [""])[0];
+  const spfMatch = authLine.match(/spf=(\w+)/i);
+  const dkimMatch = authLine.match(/dkim=(\w+)/i);
+  const dmarcMatch = authLine.match(/dmarc=(\w+)/i);
+  if(spfMatch) results.spf = spfMatch[1].toLowerCase();
+  if(dkimMatch) results.dkim = dkimMatch[1].toLowerCase();
+  if(dmarcMatch) results.dmarc = dmarcMatch[1].toLowerCase();
+  ["spf","dkim","dmarc"].forEach(k=>{
+    if(results[k] === "fail" || results[k] === "softfail"){ results.flags.push(`${k.toUpperCase()} check failed (${results[k]}) — sender authenticity not verified`); }
+  });
+  if(results.spf==="not found" && results.dkim==="not found" && results.dmarc==="not found"){
+    results.flags.push("No email authentication headers detected in the pasted content (paste full raw headers for a deeper check)");
+  }
+  const replyTo = raw.match(/Reply-To:\s*(.+)/i);
+  const from = raw.match(/^From:\s*(.+)/im);
+  if(replyTo && from && !from[1].includes(replyTo[1].split("<").pop().replace(">","").split("@")[1] || "")){
+    results.flags.push("Reply-To address domain differs from the From address domain");
+  }
+  return results;
+}
+
+/* ============================= AI CALL ============================= */
+async function callClaudeAnalysis(content){
+  const sys = `You are a phishing and social-engineering triage assistant inside a cybersecurity training platform. Analyze the SUBMITTED CONTENT (an email, message, or URL a user is unsure about) and respond with ONLY a raw JSON object, no markdown fences, no preamble, matching exactly this shape:
+{"verdict":"phishing"|"suspicious"|"legitimate","confidence":0-100,"severity":"high"|"med"|"low","subject":"short 6-10 word label for this item","summary":"2-3 sentence plain-language explanation of the verdict","indicators":["short indicator phrase", "..."],"social_engineering_tactics":["tactic name","..."]}
+Base your verdict on urgency/fear/authority language, requests for credentials or payment, mismatched or spoofed sender identity, suspicious links, and generic greetings. Keep the JSON compact and valid.`;
+
+  const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({
+      model:"claude-sonnet-4-6",
+      max_tokens:700,
+      system: sys,
+      messages:[{role:"user", content: content.slice(0,6000)}]
+    })
+  });
+  const data = await resp.json();
+  const text = (data.content||[]).map(b=>b.text||"").join("\n");
+  const clean = text.replace(/```json|```/g,"").trim();
+  return JSON.parse(clean);
+}
+
+/* ============================= ANALYZER VIEW ============================= */
+function viewAnalyzer(){
+  return `
+  <div class="page-head">
+    <div><div class="eyebrow">AI / NLP Pipeline</div><h1>Phishing &amp; Social Engineering Analyzer</h1><p>Paste an email (raw headers + body) or a suspicious URL. The engine runs local lexical/header heuristics and an AI triage pass, then merges both into one verdict.</p></div>
+  </div>
+  <div class="analyzer-grid">
+    <div class="card">
+      <div class="field"><label>URL to check (optional)</label><input id="in-url" placeholder="https://secure-paypa1-verify.com/login"/></div>
+      <div class="field"><label>Email content / raw headers &amp; body</label>
+        <textarea id="in-body" placeholder="Paste the full message here. Include headers (From, Reply-To, Authentication-Results) for the deepest check.">From: IT Security &lt;it-support@corp-alerts-mfa.com&gt;
+Reply-To: helpdesk@corp-alerts-mfa.com
+Authentication-Results: spf=fail dkim=fail dmarc=fail
+
+Subject: Immediate Action Required: MFA Re-Verification
+
+Dear Employee,
+
+Our records show your multi-factor authentication token has expired. Failure to re-verify within 24 hours will result in account suspension. Click below to confirm your identity immediately:
+
+https://corp-alerts-mfa-verify.com/reauth?id=8841
+
+IT Security Team</textarea>
+      </div>
+      <button class="btn btn-primary" id="btnAnalyze" style="width:100%; justify-content:center;">Run analysis</button>
+      <div id="analyzerStatus" style="margin-top:10px; font-size:12px; color:var(--dim);"></div>
+    </div>
+    <div id="verdictPane">
+      <div class="card"><div class="empty-state"><div class="glyph">▲</div>Results will appear here once you run an analysis.</div></div>
+    </div>
+  </div>`;
+}
+
+function renderVerdict(ai, lexical, headers){
+  const sevColor = s => s==='high'?'var(--red)':s==='med'?'var(--amber)':'var(--cyan)';
+  const combinedFlags = [...(ai.indicators||[]), ...lexical.flags, ...headers.flags];
+  document.getElementById("verdictPane").innerHTML = `
+    <div class="verdict-box" style="margin-bottom:14px;">
+      <div class="verdict-head">
+        <div>
+          <div style="font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:0.05em; font-family:var(--font-mono);">AI Verdict</div>
+          <div style="font-weight:600; font-size:15px; margin-top:2px; text-transform:capitalize;">${escapeHtml(ai.verdict)}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="verdict-score" style="color:${sevColor(ai.severity)}">${ai.confidence}%</div>
+          <span class="badge badge-${ai.severity}">${ai.severity.toUpperCase()} RISK</span>
+        </div>
+      </div>
+      <p style="color:var(--dim); font-size:13px; margin-bottom:14px;">${escapeHtml(ai.summary)}</p>
+      ${(ai.social_engineering_tactics||[]).length ? `<div class="pill-row" style="margin-bottom:6px;">${ai.social_engineering_tactics.map(t=>`<span class="pill">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+    </div>
+    <div class="card" style="margin-bottom:14px;">
+      <h3>Combined indicators <span class="pill">${combinedFlags.length}</span></h3>
+      ${combinedFlags.map(f=>`<div class="indicator-row"><span class="flag">▲</span><span>${escapeHtml(f)}</span></div>`).join("") || `<div style="color:var(--dim); font-size:12.5px;">No indicators triggered.</div>`}
+    </div>
+    <div class="card">
+      <h3>Local heuristic breakdown</h3>
+      <div class="kv"><span class="k">URL lexical risk</span><span>${lexical.score}/100</span></div>
+      <div class="kv"><span class="k">SPF</span><span class="mono">${headers.spf}</span></div>
+      <div class="kv"><span class="k">DKIM</span><span class="mono">${headers.dkim}</span></div>
+      <div class="kv"><span class="k">DMARC</span><span class="mono">${headers.dmarc}</span></div>
+    </div>`;
+}
+
+async function runAnalysis(){
+  const url = document.getElementById("in-url").value.trim();
+  const body = document.getElementById("in-body").value.trim();
+  const statusEl = document.getElementById("analyzerStatus");
+  const btn = document.getElementById("btnAnalyze");
+  if(!url && !body){ toast("Paste a URL or message content first", true); return; }
+  btn.disabled = true; statusEl.textContent = "Running local heuristics…";
+  const lexical = analyzeUrlLexical(url || (body.match(/https?:\/\/[^\s"'<>]+/)||[""])[0]);
+  const headers = analyzeHeaders(body);
+  statusEl.textContent = "Calling AI triage model…";
+  try{
+    const ai = await callClaudeAnalysis((url ? "URL: "+url+"\n\n" : "") + body);
+    renderVerdict(ai, lexical, headers);
+    const analyses = await storeGet("analyses", []);
+    analyses.push({id:uid(), ts:Date.now(), subject:ai.subject, severity:ai.severity, confidence:ai.confidence, verdict:ai.verdict});
+    await storeSet("analyses", analyses);
+    statusEl.textContent = "Analysis complete.";
+    renderTicker();
+  }catch(e){
+    console.error(e);
+    statusEl.textContent = "AI call failed — showing local heuristics only.";
+    renderVerdict({verdict:"unknown", confidence: Math.max(lexical.score, headers.flags.length*20), severity: lexical.score>50?"high":lexical.score>20?"med":"low", summary:"The AI triage call could not complete, so this verdict is based on local heuristics only.", indicators:[], social_engineering_tactics:[]}, lexical, headers);
+  }
+  btn.disabled = false;
+}
+
+/* ============================= END-USER REPORT VIEW ============================= */
+function viewReport(){
+  return `
+  <div class="page-head">
+    <div><div class="eyebrow">See something, say something</div><h1>Report a Suspicious Message</h1><p>Paste the message below. You'll get an instant, plain-language read on whether it looks safe — this never sends anything or contacts the sender.</p></div>
+  </div>
+  <div class="analyzer-grid">
+    <div class="card">
+      <div class="field"><label>What did you receive?</label>
+        <textarea id="in-body" placeholder="Paste the email or message text here..."></textarea>
+      </div>
+      <div class="field"><label>Link in the message (optional)</label><input id="in-url" placeholder="https://..."/></div>
+      <button class="btn btn-primary" id="btnAnalyze" style="width:100%; justify-content:center;">Check this message</button>
+      <div id="analyzerStatus" style="margin-top:10px; font-size:12px; color:var(--dim);"></div>
+    </div>
+    <div id="verdictPane"><div class="card"><div class="empty-state"><div class="glyph">▲</div>Your result will show here.</div></div></div>
+  </div>`;
+}
+
+/* ============================= CAMPAIGNS ============================= */
+async function viewCampaigns(){
+  const campaigns = await storeGet("campaigns", []);
+  return `
+  <div class="page-head">
+    <div><div class="eyebrow">Awareness Simulation</div><h1>Simulation Campaigns</h1><p>Authorized training campaigns only. Landing pages use safe token redirects — no credentials are ever captured or stored.</p></div>
+    <button class="btn btn-primary" id="btnNewCampaign">+ New campaign</button>
+  </div>
+  ${campaigns.length===0 ? `<div class="card"><div class="empty-state"><div class="glyph">◉</div>No campaigns yet. Create one to simulate a phishing awareness exercise.</div></div>` :
+  campaigns.slice().reverse().map(c => {
+    const total = c.targets.length;
+    const clicked = c.targets.filter(t=>t.clicked).length;
+    const reported = c.targets.filter(t=>t.reported).length;
+    const ctr = total ? Math.round((clicked/total)*100) : 0;
+    const rr = total ? Math.round((reported/total)*100) : 0;
+    return `
+    <div class="card" style="margin-bottom:16px;">
+      <h3>${escapeHtml(c.name)} <span class="pill">${TEMPLATES.find(t=>t.id===c.template)?.name || c.template}</span></h3>
+      <div class="grid grid-3" style="margin-bottom:16px;">
+        <div><div class="label" style="font-size:11px; color:var(--dim); font-family:var(--font-mono); margin-bottom:6px;">CLICK-THROUGH RATE</div><div style="font-family:var(--font-display); font-size:22px; font-weight:700; color:${ctr>25?'var(--red)':'var(--cyan)'}">${ctr}%</div></div>
+        <div><div class="label" style="font-size:11px; color:var(--dim); font-family:var(--font-mono); margin-bottom:6px;">REPORTING RATE</div><div style="font-family:var(--font-display); font-size:22px; font-weight:700; color:var(--cyan)">${rr}%</div></div>
+        <div><div class="label" style="font-size:11px; color:var(--dim); font-family:var(--font-mono); margin-bottom:6px;">TARGETS</div><div style="font-family:var(--font-display); font-size:22px; font-weight:700;">${total}</div></div>
+      </div>
+      <table>
+        <tr><th>Target</th><th>Department</th><th>Status</th><th>Training assigned</th><th></th></tr>
+        ${c.targets.map((t,idx)=>`
+          <tr>
+            <td class="mono">${escapeHtml(t.email)}</td>
+            <td>${t.department}</td>
+            <td>${t.reported ? '<span class="badge badge-low">REPORTED</span>' : t.clicked ? '<span class="badge badge-high">CLICKED</span>' : '<span class="badge badge-neutral">SENT</span>'}</td>
+            <td style="color:var(--dim); font-size:12px;">${t.training || '—'}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              ${!t.clicked && !t.reported ? `<button class="btn btn-sm btn-ghost" data-sim-click="${c.id}|${idx}">Simulate click</button>` : ''}
+              ${t.clicked && !t.reported ? `<button class="btn btn-sm btn-ghost" data-sim-report="${c.id}|${idx}">Simulate report</button>` : ''}
+            </td>
+          </tr>`).join("")}
+      </table>
+    </div>`;
+  }).join("")}`;
+}
+
+function campaignModal(){
+  document.getElementById("modalRoot").innerHTML = `
+    <div class="modal-overlay" id="ovl">
+      <div class="modal">
+        <h3>New simulation campaign</h3>
+        <div class="field"><label>Campaign name</label><input id="f-name" placeholder="Q3 MFA Awareness Test"/></div>
+        <div class="field"><label>Template</label>
+          <select id="f-tpl">${TEMPLATES.map(t=>`<option value="${t.id}">${t.name} — ${t.lure}</option>`).join("")}</select>
+        </div>
+        <div class="field"><label>Target emails (comma-separated)</label>
+          <textarea id="f-targets" style="min-height:100px;" placeholder="a.bello@corp.local, c.idris@corp.local, ..."></textarea>
+        </div>
+        <p style="font-size:11.5px; color:var(--dim2); margin-bottom:4px;">Departments are auto-assigned for demo purposes. In production, this pulls from your directory service and requires domain-ownership verification before launch.</p>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="btnCancel">Cancel</button>
+          <button class="btn btn-primary" id="btnLaunch">Launch campaign</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById("btnCancel").onclick = closeModal;
+  document.getElementById("ovl").addEventListener("click", e => { if(e.target.id==='ovl') closeModal(); });
+  document.getElementById("btnLaunch").onclick = async () => {
+    const name = document.getElementById("f-name").value.trim();
+    const raw = document.getElementById("f-targets").value.trim();
+    if(!name || !raw){ toast("Name and at least one target are required", true); return; }
+    const emails = raw.split(",").map(s=>s.trim()).filter(Boolean);
+    const campaigns = await storeGet("campaigns", []);
+    campaigns.push({
+      id: uid(),
+      name,
+      template: document.getElementById("f-tpl").value,
+      launched: Date.now(),
+      targets: emails.map(email => ({
+        email, token: uid(),
+        department: DEPARTMENTS[Math.floor(Math.random()*DEPARTMENTS.length)],
+        clicked:false, clickedAt:null, reported:false, reportedAt:null, training:null
+      }))
+    });
+    await storeSet("campaigns", campaigns);
+    closeModal(); toast(`Campaign "${name}" launched to ${emails.length} target(s)`); renderAll();
+  };
+}
+
+async function simulateClick(campaignId, idx){
+  const campaigns = await storeGet("campaigns", []);
+  const c = campaigns.find(x=>x.id===campaignId);
+  if(!c) return;
+  c.targets[idx].clicked = true;
+  c.targets[idx].clickedAt = Date.now();
+  c.targets[idx].training = TRAINING_MODULES[Math.floor(Math.random()*TRAINING_MODULES.length)];
+  await storeSet("campaigns", campaigns);
+  toast("Click simulated — micro-learning module auto-assigned");
+  renderAll();
+}
+async function simulateReport(campaignId, idx){
+  const campaigns = await storeGet("campaigns", []);
+  const c = campaigns.find(x=>x.id===campaignId);
+  if(!c) return;
+  c.targets[idx].reported = true;
+  c.targets[idx].reportedAt = Date.now();
+  await storeSet("campaigns", campaigns);
+  toast("Reported — logged as a positive security behavior");
+  renderAll();
+}
+
+/* ============================= REPORTS ============================= */
+let chartInstances = [];
+async function viewReports(){
+  const campaigns = await storeGet("campaigns", []);
+  return `
+  <div class="page-head">
+    <div><div class="eyebrow">Program Metrics</div><h1>Reports</h1><p>Aggregate exposure and awareness metrics across all simulation campaigns.</p></div>
+  </div>
+  ${campaigns.length===0 ? `<div class="card"><div class="empty-state"><div class="glyph">▤</div>Run a simulation campaign to see reports here.</div></div>` : `
+  <div class="grid grid-2" style="margin-bottom:16px;">
+    <div class="card"><h3>Department vulnerability index</h3><div class="chart-wrap"><canvas id="chartDept"></canvas></div></div>
+    <div class="card"><h3>Click vs. report rate by campaign</h3><div class="chart-wrap"><canvas id="chartCampaign"></canvas></div></div>
+  </div>`}`;
+}
+
+async function drawReportCharts(){
+  chartInstances.forEach(c=>c.destroy()); chartInstances = [];
+  const campaigns = await storeGet("campaigns", []);
+  if(campaigns.length===0) return;
+
+  const deptStats = {};
+  DEPARTMENTS.forEach(d => deptStats[d] = {total:0, clicked:0});
+  campaigns.forEach(c => c.targets.forEach(t => {
+    deptStats[t.department].total++;
+    if(t.clicked) deptStats[t.department].clicked++;
+  }));
+  const deptLabels = DEPARTMENTS;
+  const deptData = deptLabels.map(d => deptStats[d].total ? Math.round((deptStats[d].clicked/deptStats[d].total)*100) : 0);
+
+  const c1 = document.getElementById("chartDept");
+  if(c1){
+    chartInstances.push(new Chart(c1, {
+      type:"bar",
+      data:{ labels: deptLabels, datasets:[{ label:"Click rate %", data: deptData, backgroundColor:"#8C7CF0", borderRadius:5, maxBarThickness:34 }]},
+      options:{ plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true, max:100, grid:{color:"#1B263F"}, ticks:{color:"#8B98B3"}}, x:{grid:{display:false}, ticks:{color:"#8B98B3"}} } }
+    }));
+  }
+
+  const cLabels = campaigns.map(c=>c.name.slice(0,16));
+  const cCtr = campaigns.map(c => c.targets.length ? Math.round((c.targets.filter(t=>t.clicked).length/c.targets.length)*100) : 0);
+  const cRr = campaigns.map(c => c.targets.length ? Math.round((c.targets.filter(t=>t.reported).length/c.targets.length)*100) : 0);
+  const c2 = document.getElementById("chartCampaign");
+  if(c2){
+    chartInstances.push(new Chart(c2, {
+      type:"bar",
+      data:{ labels: cLabels, datasets:[
+        { label:"Clicked %", data:cCtr, backgroundColor:"#EF5A5A", borderRadius:5, maxBarThickness:22 },
+        { label:"Reported %", data:cRr, backgroundColor:"#35D0C0", borderRadius:5, maxBarThickness:22 }
+      ]},
+      options:{ plugins:{legend:{labels:{color:"#8B98B3"}}}, scales:{ y:{beginAtZero:true, max:100, grid:{color:"#1B263F"}, ticks:{color:"#8B98B3"}}, x:{grid:{display:false}, ticks:{color:"#8B98B3"}} } }
+    }));
+  }
+}
+
+/* ============================= TRAINING (END USER) ============================= */
+async function viewTraining(){
+  const campaigns = await storeGet("campaigns", []);
+  const assignments = [];
+  campaigns.forEach(c => c.targets.forEach(t => { if(t.training) assignments.push({...t, campaign:c.name}); }));
+  return `
+  <div class="page-head"><div><div class="eyebrow">Your progress</div><h1>My Training</h1><p>Micro-learning modules are assigned automatically when a simulation is clicked, so lessons stay tied to a real moment rather than a generic schedule.</p></div></div>
+  ${assignments.length===0 ? `<div class="card"><div class="empty-state"><div class="glyph">◉</div>No training assigned right now.<br/>Nice work staying sharp.</div></div>` :
+  `<div class="card"><table><tr><th>Module</th><th>From campaign</th><th>Status</th></tr>
+    ${assignments.map(a=>`<tr><td>${escapeHtml(a.training)}</td><td style="color:var(--dim)">${escapeHtml(a.campaign)}</td><td><span class="badge badge-med">PENDING</span></td></tr>`).join("")}
+  </table></div>`}`;
+}
+
+/* ============================= USERS (ADMIN) ============================= */
+async function viewUsers(){
+  const users = await storeGet("users", []);
+  return `
+  <div class="page-head"><div><div class="eyebrow">Access control</div><h1>Users &amp; Roles</h1><p>Role-based access: Admins manage indicators, users, and campaigns. Analysts run detection and simulations. End users only see the reporter and their own training.</p></div></div>
+  <div class="card"><table>
+    <tr><th>Name</th><th>Role</th><th>Email</th><th>Status</th></tr>
+    ${users.map(u=>`<tr><td>${escapeHtml(u.name)}</td><td><span class="badge badge-neutral">${escapeHtml(u.role)}</span></td><td class="mono" style="color:var(--dim)">${escapeHtml(u.email)}</td><td style="color:var(--dim)">${escapeHtml(u.status)}</td></tr>`).join("")}
+  </table></div>`;
+}
+
+/* ============================= ROUTER ============================= */
+async function renderMain(){
+  const main = document.getElementById("mainView");
+  let html = "";
+  switch(state.tab){
+    case "dashboard": html = await viewDashboard(); break;
+    case "intel": html = await viewIntel(); break;
+    case "analyzer": html = viewAnalyzer(); break;
+    case "campaigns": html = await viewCampaigns(); break;
+    case "reports": html = await viewReports(); break;
+    case "users": html = await viewUsers(); break;
+    case "report": html = viewReport(); break;
+    case "training": html = await viewTraining(); break;
+    default: html = await viewDashboard();
+  }
+  main.innerHTML = html;
+  wireEvents();
+  if(state.tab === "reports") drawReportCharts();
+}
+
+function wireEvents(){
+  const btnGo = document.getElementById("btnGoAnalyzer");
+  if(btnGo) btnGo.onclick = () => { state.tab = "analyzer"; renderAll(); };
+
+  const btnAnalyze = document.getElementById("btnAnalyze");
+  if(btnAnalyze) btnAnalyze.onclick = runAnalysis;
+
+  const btnAddIoc = document.getElementById("btnAddIoc");
+  if(btnAddIoc) btnAddIoc.onclick = iocModal;
+
+  document.querySelectorAll("[data-del-ioc]").forEach(el => {
+    el.onclick = async () => {
+      const idx = Number(el.dataset.delIoc);
+      const iocs = await storeGet("iocs", SEED_IOCS);
+      iocs.splice(idx,1);
+      await storeSet("iocs", iocs);
+      toast("Indicator removed"); renderAll();
+    };
+  });
+
+  const btnNewCampaign = document.getElementById("btnNewCampaign");
+  if(btnNewCampaign) btnNewCampaign.onclick = campaignModal;
+
+  document.querySelectorAll("[data-sim-click]").forEach(el=>{
+    el.onclick = () => { const [cid, idx] = el.dataset.simClick.split("|"); simulateClick(cid, Number(idx)); };
+  });
+  document.querySelectorAll("[data-sim-report]").forEach(el=>{
+    el.onclick = () => { const [cid, idx] = el.dataset.simReport.split("|"); simulateReport(cid, Number(idx)); };
+  });
+}
+
+async function renderAll(){
+  renderSidebar();
+  await renderMain();
+}
+
+(async function init(){
+  await ensureSeed();
+  await renderTicker();
+  await renderAll();
+})();
+</script>
+</body>
+</html>
